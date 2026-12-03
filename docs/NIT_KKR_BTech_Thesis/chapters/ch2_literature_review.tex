@@ -1,0 +1,57 @@
+\chapter{LITERATURE REVIEW AND BACKGROUND}
+\noindent{\rule{\textwidth}{1.5pt}}
+
+\section{Evolution of Digital Communication Controllers}
+Digital communication controllers form the backbone of peripheral interfacing in modern integrated circuits. Over the past four decades, hardware architectures for serial and parallel protocol handling have evolved along four distinct paradigms: fixed-function ASIC macrocells, software bit-banging on general-purpose microcontrollers, FPGA-based soft intellectual property (IP), and deterministic programmable I/O (PIO) state machines.
+
+\subsection{Fixed-Function Hardwired Peripherals}
+Traditional SoCs integrate dedicated hardware blocks for each standard protocol—such as 16550-compatible UARTs \cite{westeharris}, Motorola SPI blocks \cite{motorola_spi}, and NXP $\text{I}^2\text{C}$ state machines \cite{philips_i2c}. These blocks achieve minimal dynamic power and predictable behavior for their target standard. However, their finite-state machines (FSMs) are permanently etched into silicon. Supporting a custom framing length, a non-standard preamble, or an emerging single-wire protocol is impossible without adding external glue logic or fabricating a new ASIC revision.
+
+\subsection{Software Bit-Banging on Microcontrollers}
+General-purpose Microcontroller Units (MCUs) can emulate arbitrary protocols in software by toggling General-Purpose Input/Output (GPIO) pins under timer or loop control. While maximally flexible, software bit-banging suffers from severe timing jitter due to interrupt latency, cache misses, instruction fetch stalls, and pipeline hazards. At high data rates (e.g., $5\text{ MHz}$ SPI or $33\text{ MHz}$ Intel LPC), a conventional MCU core becomes completely CPU-bound, leaving no cycles for application processing.
+
+\subsection{FPGA Soft-Cores and Reconfigurable Logic}
+Field-Programmable Gate Arrays (FPGAs) allow designers to synthesize custom protocol controllers on demand. Although FPGAs provide cycle-exact hardware parallelism, their SRAM-based lookup tables (LUTs) and routing fabric incur substantial area, static leakage power, and unit-cost penalties compared to standard-cell CMOS ASICs. Consequently, full FPGA fabrics are impractical for ultra-compact, area-constrained silicon shuttles.
+
+\subsection{Programmable I/O (PIO) State Machines}
+The Raspberry Pi RP2040 microcontroller introduced a landmark architectural compromise: Programmable I/O (PIO) state machines \cite{rp2040_datasheet}. Each PIO core is a stripped-down, deterministic processor equipped with a minimal instruction set (\texttt{JMP}, \texttt{WAIT}, \texttt{IN}, \texttt{OUT}, \texttt{PUSH}, \texttt{PULL}, \texttt{MOV}, \texttt{SET}), hardware shift registers, FIFOs, and cycle-exact delay fields. Because PIO cores lack complex branch predictors, caches, or data memory, they achieve ASIC-like timing determinism with software-like reconfigurability.
+
+\section{Comparative Architectural Analysis}
+Table~\ref{tab:lit_comparison} contrasts the four existing paradigms against the proposed ProtoPlex-8 ASIC architecture across key VLSI and system-level metrics.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of Protocol Implementation Paradigms}
+\label{tab:lit_comparison}
+{\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\textwidth}{@{}p{2.8cm} c c c c X@{}}
+\toprule
+\textbf{Architecture} & \textbf{Jitter} & \textbf{Flex.} & \textbf{Area} & \textbf{Max Speed} & \textbf{Primary Limitation} \\
+\midrule
+Fixed-Function IP & Zero & None & Low & Very High & Cannot adapt post-silicon \\
+MCU Bit-Banging & High & High & Shared & $<1\text{ MHz}$ & Interrupt/pipeline jitter \\
+FPGA Soft-Core & Zero & V. High & V. High & High & High power and die cost \\
+RP2040 PIO & Zero & High & Mod. & Moderate & Tied to ARM MCU SoC \\
+\textbf{ProtoPlex-8 (Ours)} & \textbf{Zero} & \textbf{High} & \textbf{Ultra-Low} & \textbf{50 MHz} & \textbf{32-word IMEM / core} \\
+\bottomrule
+\end{tabularx}
+}
+\end{table}
+
+\section{Open-Source Silicon and Tiny Tapeout Constraints}
+The democratization of ASIC design through open-source RTL-to-GDSII EDA flows (OpenLane \cite{shalan_openlane_iccad2020,ghazy_openlane_woset2020} and OpenROAD \cite{ajayi_openroad_2019}) and open-source PDKs such as IHP 130nm SG13G2 \cite{ihp_sg13g2} has enabled academic and independent researchers to fabricate custom silicon via the Tiny Tapeout platform \cite{tinytapeout}. Tiny Tapeout imposes strict physical constraints:
+\begin{itemize}
+    \item \textbf{Quantized Tile Area}: Designs are allocated discrete tiles (e.g., $8 \times 4$ tiles $\approx 1.34\text{ mm}^2$), requiring compact RTL and minimal register-file footprints.
+    \item \textbf{Standardized 27-Pad Ring}: Every submission must conform to a fixed 27-pin wrapper (\texttt{ui\_in[7:0]}, \texttt{uo\_out[7:0]}, \texttt{uio[7:0]}, \texttt{clk}, \texttt{rst\_n}, \texttt{ena}).
+    \item \textbf{Single-Clock Synchronous Closure}: Designs typically target a $50\text{ MHz}$ ($20\text{ ns}$) clock domain with clean reset gating via \texttt{ena}.
+\end{itemize}
+
+\section{Problem Formulation}
+Based on the literature survey and Tiny Tapeout constraints, the design problem is formulated as follows: \textit{Design and verify a compact, synthesizable dual-core programmable protocol emulator ASIC in Verilog-2001 targeting IHP 130nm CMOS that:}
+\begin{enumerate}
+    \item Fits comfortably within an $8 \times 4$ Tiny Tapeout tile allocation ($\ll 1.34\text{ mm}^2$) and closes timing at $50\text{ MHz}$.
+    \item Provides cycle-exact execution, fractional baud rate synthesis, and single-cycle bit-reversal (\texttt{BITREV}) for protocol translation.
+    \item Supports open-drain physical signaling ($\text{I}^2\text{C}$, 1-Wire) alongside push-pull serial (UART, SPI) and wide parallel buses (4-bit LPC, 8-bit SRAM, 32-bit PCI via external latches).
+    \item Achieves reliable asynchronous reception under $\pm 2\%$ clock drift and unknown-payload multi-baud conditions.
+\end{enumerate}

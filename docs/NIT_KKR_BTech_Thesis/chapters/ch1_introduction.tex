@@ -1,0 +1,39 @@
+\chapter{INTRODUCTION}
+\noindent{\rule{\textwidth}{1.5pt}}
+
+\section{Background and Motivation}
+Modern embedded systems, System-on-Chip (SoC) platforms, and custom Application-Specific Integrated Circuits (ASICs) rely heavily on digital communication interfaces to interact with external peripherals such as inertial sensors, analog-to-digital converters (ADCs), non-volatile flash memories, display controllers, and host processors. Conventionally, silicon designers instantiate dedicated, hardwired intellectual property (IP) macrocells for each anticipated standard—such as a Universal Asynchronous Receiver-Transmitter (UART), a Serial Peripheral Interface (SPI) controller, and an Inter-Integrated Circuit ($\text{I}^2\text{C}$) engine.
+
+While fixed-function IP blocks are straightforward to integrate when interface requirements are static, this rigid architectural model suffers from severe drawbacks in area-constrained and agile hardware environments:
+\begin{enumerate}
+    \item \textbf{Zero Architectural Agility}: Hardwired peripherals cannot be repurposed after tapeout. If a deployed system requires a non-standard parity scheme, an unusual bit-width (e.g., 9-bit or 12-bit serial framing), or a proprietary financial telemetry protocol, the fixed silicon cannot adapt without a costly and time-consuming mask re-spin.
+    \item \textbf{Silicon Area Inefficiency ("Dark Silicon")}: On educational and prototyping multi-project wafer (MPW) shuttles such as Tiny Tapeout, die area is strictly quantized into compact tiles (e.g., an $8 \times 4$ tile allocation measuring approximately $1.34\text{ mm}^2$). Instantiating separate UART, SPI, $\text{I}^2\text{C}$, and 1-Wire controllers wastes valuable gate area whenever a subset of those peripherals remains idle.
+    \item \textbf{Clock Drift and Asynchronous Sensitivity}: Asynchronous serial links frequently operate with uncalibrated RC oscillators or mismatched quartz crystals exhibiting $\pm 1.5\%$ to $\pm 2.0\%$ frequency drift. Simple fixed-divider receivers without precise half-bit eye centering suffer framing and bit-sampling errors.
+    \item \textbf{Pin Count vs. Parallel Bus Width}: Low-pin-count ASIC packages (such as the 27-pad Tiny Tapeout standard exposing 24 functional I/O pins) appear incompatible with wide 32-bit parallel buses like Peripheral Component Interconnect (PCI) unless hardware-level multi-phase multiplexing is supported.
+\end{enumerate}
+
+\section{The Jane Street Protocol Emulator ASIC Challenge}
+The \textbf{Jane Street Protocol Emulator ASIC Competition} \cite{janestreet_challenge}, hosted by Benjamin Devlin and Anish Singhani, directly addresses these limitations by challenging hardware engineers to design a programmable communications controller capable of generating and decoding arbitrary serial and parallel protocols on open-source silicon. Targeting the \textbf{Tiny Tapeout TT08} shuttle on the open-source \textbf{IHP 130nm BiCMOS/CMOS (SG13G2)} Process Design Kit (PDK) \cite{ihp_sg13g2}, the competition emphasizes cycle-exact determinism, minimal silicon footprint, runtime programmability, and robust physical-layer compliance.
+
+\section{The ProtoPlex-8 Paradigm}
+To meet and exceed these requirements, this thesis presents \textbf{ProtoPlex-8}, a dual-core programmable hardware protocol emulator ASIC. Inspired by the Programmable I/O (PIO) state machine concept of the RP2040 \cite{rp2040_datasheet} and hardened for custom 130nm CMOS ASIC fabrication, ProtoPlex-8 replaces fixed-function serial IP with \textbf{universal timing, shifting, and pin-routing primitives}:
+\begin{itemize}
+    \item \textbf{Dual Autonomous 16-Bit Micro-Engines}: Two independent execution cores (\texttt{proto\_engine}) operate concurrently from a $50\text{ MHz}$ master clock ($T_{\text{sys}} = 20\text{ ns}$), enabling simultaneous full-duplex or dual-protocol operation (e.g., Engine 0 acting as an $\text{I}^2\text{C}$ Master while Engine 1 operates as an SPI Slave).
+    \item \textbf{Cycle-Exact Determinism with Hardware Delay Slots}: Every 16-bit instruction executes in a single cycle and embeds a 5-bit delay field ($0 \dots 31$ cycles), providing nanosecond-accurate bus timing without software loop overhead.
+    \item \textbf{Fractional Clock Prescaling}: A 16-bit integer divider paired with an 8-bit Direct Digital Accumulator (DDA) synthesizes arbitrary baud rates with instantaneous phase jitter bounded to $|\Delta t_{\text{jitter}}| \le 10\text{ ns}$.
+    \item \textbf{Zero-Overhead Hardware Shifters and FIFOs}: Dedicated Input and Output Shift Registers (ISR/OSR) with configurable autopush/autopull thresholds interface seamlessly with 4-entry $\times$ 16-bit synchronous TX/RX FIFOs.
+    \item \textbf{Dynamic Open-Drain Pin Crossbar}: Virtual engine pins map dynamically onto physical Tiny Tapeout pads, supporting hardware active-low NMOS pull-down and high-Z tri-state emulation for $\text{I}^2\text{C}$ and Dallas 1-Wire buses.
+\end{itemize}
+
+\section{Objectives and Contributions}
+The primary objectives and engineering contributions of this thesis are:
+\begin{enumerate}
+    \item \textbf{Mathematical Physical-Layer Modeling}: Derivation of fractional DDA phase jitter bounds, open-drain $RC$ bus rise-time constraints ($t_r \approx 0.8473\,R_p C_b$), half-bit eye centering ($1.5\,T_{\text{bit}}$), and cumulative clock drift tolerance ($|\epsilon_{\max}| \le 4.26\%$).
+    \item \textbf{Custom 16-Bit ISA and Synthesizable RTL Design}: Complete specification and Verilog-2001 implementation of the ProtoPlex-8 micro-engine, 8-operation 16-bit ALU (including single-cycle \texttt{BITREV}), dual-ported asynchronous IMEM, host SPI controller, and Tiny Tapeout pad wrapper (\texttt{tt\_um\_protocol\_emulator}).
+    \item \textbf{Multi-Protocol Firmware and Parallel Bus Bridging}: Development of an assembler (\texttt{assembler.py}) and verified microcode for UART (8N1 TX/RX), SPI (Master/Slave), $\text{I}^2\text{C}$ Master with clock stretching, Dallas 1-Wire, 4-bit Intel LPC, 8-bit parallel buses, and 4-phase time-multiplexed 32-bit PCI bridging.
+    \item \textbf{Dynamic Multi-Baud Auto-Detection}: Architectural solutions for unknown-payload baud discovery using dual-engine concurrent listening and the Minimum Pulse Width Invariant Principle.
+    \item \textbf{Rigorous Simulation and Silicon Resource Estimation}: 100\% verification across five Icarus Verilog testbenches totaling $18.78\text{ million}$ clock cycles, alongside gate-level area ($10{,}700$ gates, $64{,}200\ \mu\text{m}^2$) and $50\text{ MHz}$ Static Timing Analysis (STA) closure on IHP 130nm CMOS.
+\end{enumerate}
+
+\section{Thesis Organization}
+The remainder of this thesis is organized as follows. \textbf{Chapter 2} reviews fixed-function peripherals, microcontroller bit-banging, FPGA soft-cores, and programmable I/O architectures, establishing the problem formulation. \textbf{Chapter 3} presents the mathematical foundations of fractional clock synthesis, open-drain electrodynamics, and asynchronous eye centering. \textbf{Chapter 4} details the micro-engine datapath, RTL module hierarchy, 16-bit ISA, and 27-pad Tiny Tapeout pinout. \textbf{Chapter 5} covers the protocol firmware library, parallel bus emulation, and multi-baud auto-detection algorithms. \textbf{Chapter 6} examines tested versus adaptable synchronous, asynchronous, serial, and parallel protocols alongside architectural advantages and limitations. \textbf{Chapter 7} discusses the verification methodology, actual VCD waveform analyses, IHP 130nm physical design metrics, and Static Timing Analysis (STA). Finally, \textbf{Chapter 8} concludes the thesis and outlines future research directions.

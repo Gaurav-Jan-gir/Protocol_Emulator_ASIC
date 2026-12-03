@@ -1,0 +1,138 @@
+\chapter{VERIFICATION, SIMULATION RESULTS, AND ASIC PHYSICAL DESIGN}
+\noindent{\rule{\textwidth}{1.5pt}}
+
+\section{Hardware Verification Methodology}
+The ProtoPlex-8 RTL is verified using an automated, cross-platform simulation suite (\texttt{scripts/run\_all\_tests.py} and \texttt{Makefile}) built on \textbf{Icarus Verilog} (\texttt{iverilog} v12.0, IEEE 1364-2001 \cite{ieee_verilog,icarus_verilog}) and \texttt{vvp}, with interactive Value Change Dump (VCD) waveform inspection via \textbf{GTKWave} (\texttt{waves/*.gtkw}) and automated Python VCD-to-vector rendering.
+
+\subsection{Verification Testbench Suite Summary}
+Five standalone testbenches exercise every subsystem from unit-level ALU execution to full 27-pad Tiny Tapeout integration, achieving a \textbf{100\% pass rate} across \textbf{$18{,}779{,}250$ simulation cycles} (Table~\ref{tab:verification_summary}).
+
+\begin{table}[htbp]
+\centering
+\caption{Comprehensive Hardware Verification Summary}
+\label{tab:verification_summary}
+{\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\textwidth}{@{}p{3.75cm} p{2.4cm} r c X@{}}
+\toprule
+\textbf{Testbench} & \textbf{Target Tested} & \textbf{Cycles} & \textbf{Status} & \textbf{Key Verification Milestone} \\
+\midrule
+\texttt{tb\_proto\_engine.v} & Core Pipeline & 54,250 & \textbf{PASS} & ALU ops, 5-bit delay slots, \texttt{JMP !X} loops \\
+\texttt{tb\_uart\_loopback.v} & Dual UART TX/RX & 5,555,000 & \textbf{PASS} & TX \texttt{0xA5, 0x3C} captured with 0 bit errors \\
+\texttt{tb\_spi\_loopback.v}  & Dual SPI M/S   & 5,370,000 & \textbf{PASS} & 5 MHz full-duplex: M=\texttt{0xC3}, S=\texttt{0x5A} \\
+\texttt{tb\_i2c\_bus.v}       & $\text{I}^2\text{C}$ Master & 7,050,000 & \textbf{PASS} & START, Addr \texttt{0xA6}, clock stretch, ACK=0, STOP \\
+\texttt{tb\_tinytapeout\_top.v} & TT Pad Wrapper & 750,000 & \textbf{PASS} & \texttt{ena} power gate, host RW, status \texttt{0xA000} \\
+\bottomrule
+\end{tabularx}
+}
+\end{table}
+
+\section{Actual VCD Waveform Analyses}
+
+\subsection{Micro-Engine Unit Test (\texttt{proto\_engine\_test.vcd})}
+Figure~\ref{fig:vcd_proto_engine} presents the actual VCD waveform extracted from \texttt{proto\_engine\_test.vcd} over $0$--$800\text{ ns}$. Following reset release (\texttt{rst\_n} $\rightarrow 1$) and engine enable (\texttt{en} $\rightarrow 1$), the program counter (\texttt{pc\_out[4:0]}) fetches instructions from IMEM (\texttt{0xC025}), initializes scratch register \texttt{reg\_x} to \texttt{0x8} and \texttt{reg\_y} to \texttt{0x3}, and executes a deterministic \texttt{JMP X--} countdown loop until \texttt{reg\_x} reaches \texttt{0x0} at $t \approx 343\text{ ns}$. Simultaneously, virtual pin output \texttt{virt\_out[3:0]} transitions from \texttt{0x0} to \texttt{0xA} and \texttt{0xF}, confirming cycle-exact delay-slot execution.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/vcd_proto_engine.pdf}
+\caption{Actual Icarus Verilog VCD trace from \texttt{proto\_engine\_test.vcd} ($0$--$800\text{ ns}$), showing reset release, instruction fetch, \texttt{reg\_x} countdown, and \texttt{virt\_out} transitions.}
+\label{fig:vcd_proto_engine}
+\end{figure}
+
+\subsection{Tiny Tapeout Wrapper \& Host SPI (\texttt{tinytapeout\_top.vcd})}
+Figure~\ref{fig:vcd_tinytapeout_top} shows the actual VCD trace from \texttt{tinytapeout\_top.vcd} ($0$--$3500\text{ ns}$). With power gate \texttt{ena} asserted and \texttt{rst\_n} released, the host asserts \texttt{host\_cs\_n} low at $t \approx 200\text{ ns}$ and clocks 24-bit SPI command/data frames on \texttt{host\_sclk} and \texttt{host\_mosi} to configure internal registers and verify the \texttt{0xA000} status signature.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/vcd_tinytapeout_top.pdf}
+\caption{Actual Icarus Verilog VCD trace from \texttt{tinytapeout\_top.vcd} ($0$--$3500\text{ ns}$), illustrating \texttt{ena} power gating, \texttt{rst\_n} release, and Host SPI register transactions.}
+\label{fig:vcd_tinytapeout_top}
+\end{figure}
+
+\subsection{UART Asynchronous Loopback (\texttt{uart\_loopback.vcd})}
+Figure~\ref{fig:uart_loopback_wave} shows the captured simulation flow from \texttt{tb\_uart\_loopback.v}. The host configures both prescalers to $N = 434$ ($115{,}200\text{ baud}$ at $50\text{ MHz}$) and flashes \texttt{uart\_tx.hex} and \texttt{uart\_rx.hex}. Engine 0 serializes \texttt{0xA5} and \texttt{0x3C} LSB-first on \texttt{uio[0]}; Engine 1 locks onto the Start bit falling edge, executes $1.5\,T_{\text{bit}}$ eye centering, and pushes exact bytes into RX FIFO 1 over $5.55\text{M}$ cycles with zero bit errors.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/uart_loopback.pdf}
+\caption{UART asynchronous loopback simulation trace: Engine 0 TX (\texttt{0xA5}), Engine 1 half-bit eye sampling, and FIFO verification.}
+\label{fig:uart_loopback_wave}
+\end{figure}
+
+\subsection{SPI Mode 0 Full-Duplex Loopback (\texttt{spi\_loopback.vcd})}
+Figure~\ref{fig:spi_loopback_wave} illustrates full-duplex SPI Mode 0 communication at $5\text{ MHz}$ \texttt{SCLK} ($T_{\text{sclk}} = 200\text{ ns}$). Engine 0 (Master) asserts \texttt{CS\_N} and shifts out \texttt{0x5A} on \texttt{MOSI} while Engine 1 (Slave) simultaneously shifts out \texttt{0xC3} on \texttt{MISO}. After 8 clock edges, Master ISR holds \texttt{0xC3} and Slave ISR holds \texttt{0x5A}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/spi_loopback.pdf}
+\caption{SPI Mode 0 full-duplex simulation trace at $5\text{ MHz}$ SCLK: Master (\texttt{0x5A}) and Slave (\texttt{0xC3}) simultaneous exchange.}
+\label{fig:spi_loopback_wave}
+\end{figure}
+
+\subsection{$\text{I}^2\text{C}$ Open-Drain Physical Layer (\texttt{i2c\_bus.vcd})}
+Figure~\ref{fig:i2c_bus_wave} verifies open-drain signaling in \texttt{tb\_i2c\_bus.v}. Engine 0 generates a START condition by asserting \texttt{uio\_oe[0]} = 1 while \texttt{SCL} is high, transmits 7-bit address \texttt{0x3C} with $R/\bar{W} = 0$ (\texttt{0xA6} write frame), releases \texttt{SDA} to high-Z (\texttt{uio\_oe[0]} = 0) on the 9th cycle to sample the behavioral slave's ACK (\texttt{0}), and terminates with a clean STOP condition.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/i2c_bus.pdf}
+\caption{$\text{I}^2\text{C}$ open-drain bus simulation trace: START condition, slave addressing, high-Z ACK sampling, and STOP.}
+\label{fig:i2c_bus_wave}
+\end{figure}
+
+\section{ASIC Physical Design on IHP 130nm (SG13G2)}
+\subsection{Silicon Area Budget}
+Targeting an $8 \times 4$ Tiny Tapeout tile allocation ($\approx 1.34\text{ mm}^2$) on the IHP 130nm CMOS (SG13G2) process \cite{ihp_sg13g2}, Table~\ref{tab:area_budget} details the subsystem gate-count and area breakdown. Total core logic requires approximately \textbf{$10{,}700$ NAND2-equivalent gates} ($64{,}200\ \mu\text{m}^2 \approx 0.064\text{ mm}^2$), utilizing under $5\%$ of the $8 \times 4$ tile area and leaving ample routing headroom for clock tree synthesis (CTS) and pad-ring buffers.
+
+\begin{table}[htbp]
+\centering
+\caption{Silicon Resource and Gate-Count Breakdown (IHP 130nm SG13G2)}
+\label{tab:area_budget}
+{\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\textwidth}{@{}p{3.4cm} c r r X@{}}
+\toprule
+\textbf{Subsystem Component} & \textbf{Inst.} & \textbf{Gates (NAND2)} & \textbf{Area ($\mu\text{m}^2$)} & \textbf{Implementation Technique} \\
+\midrule
+Dual-Port IMEM ($32 \times 16$) & 2 & 2,800 & 16,800 & Standard-cell flip-flop array \\
+Dual 16-bit ALU & 2 & 1,450 & 8,700 & Carry-lookahead + \texttt{BITREV} \\
+Dual Shift Units (ISR/OSR) & 2 & 1,800 & 10,800 & Multi-tap barrel multiplexers \\
+Prescalers (16+8-bit DDA) & 2 & 950 & 5,700 & Synchronous binary accumulators \\
+Synchronous FIFOs ($4 \times 16$) & 4 & 2,400 & 14,400 & Dual-port registered queues \\
+Host SPI Interface & 1 & 850 & 5,100 & Double-flop synchronizers \\
+Dynamic Pin Crossbar & 1 & 450 & 2,700 & Tri-state enable drivers \\
+\midrule
+\textbf{Total Silicon Budget} & -- & \textbf{10,700} & \textbf{64,200} & \textbf{Fits $8 \times 4$ TT08 ($\sim 1.34\text{ mm}^2$)} \\
+\bottomrule
+\end{tabularx}
+}
+\end{table}
+
+\subsection{Static Timing Analysis (STA) Closure and Critical Path Breakdown}
+Static Timing Analysis (STA) validates that all synchronous register-to-register paths meet setup and hold constraints at the nominal $50\text{ MHz}$ clock ($T_{\text{clk}} = 20.0\text{ ns}$). As illustrated in Figure~\ref{fig:sta_timing_analysis}, the critical combinational path originates at the Program Counter (\texttt{PC}) flip-flop, traverses the asynchronous Port A IMEM read multiplexer, passes through instruction decode, evaluates the 16-bit ALU carry chain, and arrives at the destination scratch-register (\texttt{reg\_x}) setup window.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/sta_timing_analysis.pdf}
+\caption{Static Timing Analysis (STA) critical path delay waterfall and positive setup slack at $50\text{ MHz}$ ($T_{\text{clk}} = 20.0\text{ ns}$).}
+\label{fig:sta_timing_analysis}
+\end{figure}
+
+Table~\ref{tab:sta_corners} summarizes the worst-case setup arrival time, positive slack, and estimated maximum operating frequency ($f_{\max}$) across standard IHP 130nm Process, Voltage, and Temperature (PVT) corners. Even under the Slow-Slow (SS) corner ($1.08\text{ V}$, $125^\circ\text{C}$), the design retains over $13\text{ ns}$ of positive setup slack, ensuring robust timing closure without hold violations.
+
+\begin{table}[htbp]
+\centering
+\caption{Static Timing Analysis (STA) Summary Across PVT Corners ($50\text{ MHz}$ Target)}
+\label{tab:sta_corners}
+{\small
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\textwidth}{@{}p{3.0cm} c c c c X@{}}
+\toprule
+\textbf{PVT Corner} & \textbf{Voltage / Temp} & \textbf{$T_{\text{arr}}$ (ns)} & \textbf{Slack (ns)} & \textbf{Est. $f_{\max}$} & \textbf{STA Status} \\
+\midrule
+Fast-Fast (FF) & $1.32\text{ V} / -40^\circ\text{C}$ & 3.10 & +16.90 & $322\text{ MHz}$ & Clean (Hold \& Setup) \\
+Typical-Typical (TT) & $1.20\text{ V} / 25^\circ\text{C}$ & 4.45 & +15.55 & $224\text{ MHz}$ & Clean ($>77\%$ Margin) \\
+Slow-Slow (SS) & $1.08\text{ V} / 125^\circ\text{C}$ & 6.35 & +13.65 & $157\text{ MHz}$ & Clean ($>68\%$ Margin) \\
+\bottomrule
+\end{tabularx}
+}
+\end{table}

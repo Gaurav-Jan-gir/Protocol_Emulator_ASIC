@@ -1,0 +1,15 @@
+\clearpage
+\begin{center}
+    \section*{ABSTRACT}
+    \noindent{\rule{\textwidth}{1.5pt}}
+\end{center}
+\addcontentsline{toc}{section}{ABSTRACT}
+
+\noindent Traditional Application-Specific Integrated Circuit (ASIC) communication peripherals rely on hardwired, single-purpose silicon blocks for standard interfaces such as UART, SPI, and $\text{I}^2\text{C}$. While computationally efficient for fixed workloads, hardwired peripherals exhibit zero architectural agility: they cannot be dynamically retargeted to accommodate non-standard framing, emerging sensor interfaces, proprietary financial telemetry links, or wide parallel buses without fabricating new silicon.
+
+\par
+\noindent This thesis presents the design, mathematical modeling, RTL implementation, and cycle-accurate verification of \textbf{ProtoPlex-8}, a dual-core programmable hardware protocol emulator ASIC engineered for the Tiny Tapeout TT08 shuttle on the open-source IHP 130nm CMOS (SG13G2) process. ProtoPlex-8 eliminates rigid fixed-function serial IP in favor of two autonomous, cycle-exact 16-bit micro-engines operating at a nominal $50\text{ MHz}$ system clock. Each micro-engine integrates a 32-word $\times$ 16-bit dual-ported asynchronous Instruction Memory (IMEM), a 16-bit Arithmetic Logic Unit (ALU) with single-cycle hardware bit-reversal (\texttt{BITREV}), bidirectional Input/Output Shift Registers (ISR/OSR) with configurable autopush/autopull thresholds, 4-entry $\times$ 16-bit synchronous TX/RX FIFOs, and a fractional Direct Digital Accumulator (DDA) clock prescaler (16-bit integer + 8-bit fractional) bounding instantaneous phase jitter to $\le 10\text{ ns}$.
+
+\par
+\noindent A dynamic pin crossbar and active-low open-drain tri-state matrix map virtual engine signals onto the 27-pad Tiny Tapeout interface, enabling native open-drain buses ($\text{I}^2\text{C}$, Dallas 1-Wire) as well as 4-bit Intel LPC, 8-bit parallel memory buses, and 4-phase time-multiplexed 32-bit PCI bridging. Furthermore, the dual-engine architecture supports half-bit eye centering ($1.5\,T_{\text{bit}}$, tolerating up to $\pm 4.26\%$ oscillator drift) and dynamic multi-baud auto-detection via concurrent listening and the Minimum Pulse Width Invariant Principle. Synthesizable Verilog-2001 RTL is verified across five standalone testbenches in Icarus Verilog over $18.78\text{ million}$ simulation cycles with a $100\%$ pass rate, occupying approximately $10{,}700$ NAND2-equivalent gates ($64{,}200\ \mu\text{m}^2$) well within an $8 \times 4$ Tiny Tapeout tile budget.
+\clearpage

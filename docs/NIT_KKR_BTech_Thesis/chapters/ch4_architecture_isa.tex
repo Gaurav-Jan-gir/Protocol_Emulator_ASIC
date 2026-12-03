@@ -1,0 +1,280 @@
+\chapter{MICRO-ENGINE ARCHITECTURE AND INSTRUCTION SET}
+\noindent{\rule{\textwidth}{1.5pt}}
+
+\section{Top-Level System Architecture}
+ProtoPlex-8 integrates two identical, autonomous 16-bit micro-engines (\texttt{proto\_engine}), a high-speed SPI host controller (\texttt{proto\_host\_interface}), four 4-word $\times$ 16-bit synchronous FIFOs (\texttt{proto\_fifo}), dual fractional clock prescalers (\texttt{proto\_clock\_prescaler}), and a dynamic open-drain pin crossbar (\texttt{proto\_pin\_crossbar}). Figure~\ref{fig:top_architecture} illustrates the top-level datapath organization.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.92\linewidth}{!}{%
+\begin{tikzpicture}[
+    block/.style={rectangle, draw, fill=blue!8, text width=3.2cm, text centered, minimum height=1.3cm, font=\small},
+    core/.style={rectangle, draw, fill=green!8, text width=3.6cm, text centered, minimum height=3.8cm, font=\small},
+    arrow/.style={-{Latex[scale=1.0]}, thick}
+]
+    % Host Interface
+    \node[block, fill=orange!15, text width=5.5cm] (host) at (0, 4.3) {\textbf{SPI Host Controller (\texttt{proto\_host\_interface})}\\Configuration Registers \& IMEM Flashing\\$ui\_in[2:0] \rightarrow uo\_out[1:0]$};
+
+    % Engine 0 Core
+    \node[core] (e0) at (-3.6, 0.5) {
+        \textbf{Micro-Engine 0}\\
+        \rule{3.1cm}{0.4pt}\\
+        16-bit Micro-ALU\\
+        32$\times$16 Async IMEM\\
+        ISR / OSR Shifters\\
+        16+8-bit Prescaler\\
+        4$\times$16 TX/RX FIFOs
+    };
+
+    % Engine 1 Core
+    \node[core] (e1) at (3.6, 0.5) {
+        \textbf{Micro-Engine 1}\\
+        \rule{3.1cm}{0.4pt}\\
+        16-bit Micro-ALU\\
+        32$\times$16 Async IMEM\\
+        ISR / OSR Shifters\\
+        16+8-bit Prescaler\\
+        4$\times$16 TX/RX FIFOs
+    };
+
+    % Crossbar
+    \node[block, fill=purple!15, text width=9.2cm] (crossbar) at (0, -3.1) {
+        \textbf{Dynamic Pin Crossbar \& Open-Drain Matrix (\texttt{proto\_pin\_crossbar})}\\
+        Multiplexes virtual engine pins to physical Tiny Tapeout pads\\
+        $uo\_out[7:0]$ (Push-Pull) $\quad|\quad uio[7:0]$ (Bidirectional / Open-Drain)
+    };
+
+    % Connections
+    \draw[arrow] (host.south) -| node[above, pos=0.25, font=\footnotesize] {IMEM Port B / Regs} (e0.north);
+    \draw[arrow] (host.south) -| node[above, pos=0.25, font=\footnotesize] {IMEM Port B / Regs} (e1.north);
+
+    \draw[arrow] (e0.south) |- (crossbar.west);
+    \draw[arrow] (e1.south) |- (crossbar.east);
+
+    \draw[arrow] (crossbar.south) -- ++(0, -0.6) node[below, font=\bfseries] {Physical Chip Pads ($ui\_in, uo\_out, uio$)};
+\end{tikzpicture}%
+}
+\caption{System-level block diagram of the ProtoPlex-8 dual-engine ASIC architecture.}
+\label{fig:top_architecture}
+\end{figure}
+
+\section{RTL Module Hierarchy}
+The synthesizable Verilog-2001 codebase is modularized into ten hardware units under \texttt{rtl/}. Figure~\ref{fig:rtl_hierarchy_detailed} shows the logical subsystem partitioning, while Figure~\ref{fig:rtl_dot_schematic} presents the complete Graphviz (\texttt{.dot}) RTL instantiation and signal-interconnect schematic extracted directly from the Verilog sources.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/rtl_hierarchy_detailed.pdf}
+\caption{Complete ProtoPlex-8 Verilog-2001 RTL module hierarchy and inter-module bus connections.}
+\label{fig:rtl_hierarchy_detailed}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/rtl_schematic.pdf}
+\caption{Structured Graphviz (\texttt{.dot}) RTL instantiation schematic generated from the ProtoPlex-8 Verilog-2001 modules (\texttt{rtl/*.v}).}
+\label{fig:rtl_dot_schematic}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/yosys_rtl_top.pdf}
+\caption{Yosys-synthesized top-level RTL netlist (\texttt{proto\_emulator\_top}) generated via \texttt{yowasp-yosys show}, illustrating all submodule instances, control buses, and bit-slice routing.}
+\label{fig:yosys_rtl_top}
+\end{figure}
+\begin{itemize}
+    \item \texttt{tt\_um\_protocol\_emulator.v}: Tiny Tapeout top-level pad wrapper gating \texttt{rst\_n} with power-enable \texttt{ena} (\texttt{sys\_rst\_n = rst\_n \&\& ena}).
+    \item \texttt{proto\_emulator\_top.v}: Core SoC integration instantiating both engines, FIFOs, prescalers, host SPI controller, and crossbar.
+    \item \texttt{proto\_engine.v}: 16-bit micro-engine pipeline, program counter (PC), delay counter, scratch registers ($X, Y$), and instruction decoder.
+    \item \texttt{proto\_imem.v}: 32-word $\times$ 16-bit dual-port instruction memory with zero-latency combinational Port A read for execution and synchronous $50\text{ MHz}$ Port B write/read for host SPI flashing.
+    \item \texttt{proto\_alu.v}: 16-bit arithmetic, logic, and single-cycle bit-reversal unit.
+    \item \texttt{proto\_shifter.v}: Bidirectional Input Shift Register (ISR) and Output Shift Register (OSR) with configurable autopush/autopull thresholds ($1 \dots 16$ bits).
+    \item \texttt{proto\_fifo.v}: Parameterized 4-entry $\times$ 16-bit synchronous FIFO queues for TX and RX buffering.
+    \item \texttt{proto\_clock\_prescaler.v}: 16-bit integer + 8-bit fractional DDA tick generator.
+    \item \texttt{proto\_host\_interface.v}: SPI Slave state machine (\texttt{ST\_CMD}, \texttt{ST\_DATA0}, \texttt{ST\_DATA1}) supporting up to $25\text{ MHz}$ SCLK for runtime IMEM programming and FIFO streaming.
+    \item \texttt{proto\_pin\_crossbar.v}: Dynamic multiplexer and open-drain active-low NMOS pulldown controller.
+\end{itemize}
+
+\section{16-Bit Arithmetic Logic Unit (ALU)}
+The ALU (\texttt{proto\_alu.v}) operates on 16-bit scratch registers $X$ and $Y$, updating Zero ($Z$), Negative ($N$), and Carry ($C$) flags. Table~\ref{tab:alu_ops} summarizes the eight supported operations, and Figure~\ref{fig:yosys_rtl_alu} shows the Yosys-synthesized RTL datapath highlighting the parallel \texttt{\$pmux} selector and single-cycle bit-reversal (\texttt{BITREV}) wiring. Notably, \texttt{BITREV} (\texttt{3'b111}) reverses all 16 bits in a single clock cycle, eliminating multi-cycle software bit-swap loops when bridging MSB-first protocols (SPI, $\text{I}^2\text{C}$) with LSB-first protocols (UART).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.68\linewidth]{figures/yosys_rtl_alu.pdf}
+\caption{Yosys-synthesized RTL schematic of the 16-bit \texttt{proto\_alu} module, showing opcode decoding, arithmetic/logic cells, and the 16-bit \texttt{BITREV} permutation.}
+\label{fig:yosys_rtl_alu}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{ProtoPlex-8 16-Bit ALU Operation Encodings}
+\label{tab:alu_ops}
+\begin{tabularx}{\textwidth}{llllX}
+\toprule
+\textbf{Opcode} & \textbf{Mnemonic} & \textbf{Operation} & \textbf{Flags} & \textbf{Description} \\
+\midrule
+\texttt{0b000} & \texttt{ADD} & $X \leftarrow X + Y$ & $Z, N, C$ & 16-bit unsigned addition with carry \\
+\texttt{0b001} & \texttt{SUB} & $X \leftarrow X - Y$ & $Z, N, C$ & 16-bit subtraction (borrow in $C$) \\
+\texttt{0b010} & \texttt{AND} & $X \leftarrow X \ \&\ Y$ & $Z, N$ & Bitwise logical AND \\
+\texttt{0b011} & \texttt{OR}  & $X \leftarrow X \ |\ Y$ & $Z, N$ & Bitwise logical OR \\
+\texttt{0b100} & \texttt{XOR} & $X \leftarrow X \ \oplus\ Y$ & $Z, N$ & Bitwise logical XOR \\
+\texttt{0b101} & \texttt{INC} & $X \leftarrow X + 1$ & $Z, N, C$ & Increment scratch register $X$ \\
+\texttt{0b110} & \texttt{DEC} & $X \leftarrow X - 1$ & $Z, N, C$ & Decrement scratch register $X$ \\
+\texttt{0b111} & \texttt{BITREV} & $X \leftarrow \text{rev}_{16}(X)$ & $Z, N$ & Single-cycle 16-bit reversal \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{16-Bit Instruction Set Architecture (ISA)}
+Every ProtoPlex-8 instruction is encoded as a fixed-width 16-bit word:
+\begin{center}
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{Bits [15:13]} & \textbf{Bits [12:8]} & \textbf{Bits [7:0]} \\
+\hline
+$\text{OPCODE}$ (3 bits) & $\text{DELAY}$ (5 bits: $0 \dots 31$) & $\text{PAYLOAD}$ (8 bits) \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.92\linewidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.8cm,
+    blk/.style={rectangle, draw=black!80, fill=blue!8, rounded corners=3pt, minimum height=1.1cm, minimum width=2.4cm, align=center, font=\footnotesize\sffamily},
+    reg/.style={rectangle, draw=orange!80!black, fill=orange!12, rounded corners=2pt, minimum height=0.8cm, minimum width=1.8cm, align=center, font=\scriptsize\ttfamily},
+    arr/.style={-{Latex[length=2mm]}, thick}
+]
+    \node[reg] (pc) at (0, 2.2) {PC[4:0]};
+    \node[blk] (imem) at (3.2, 2.2) {Async IMEM\\32$\times$16 (Port A)};
+    \node[blk, fill=purple!10] (dec) at (6.8, 2.2) {Instruction\\Decoder};
+    \node[reg] (delay) at (6.8, 0.2) {Delay Cnt\\(5-bit)};
+    \node[blk, fill=green!10] (exec) at (10.4, 2.2) {16-Bit ALU /\\ISR \& OSR};
+    \node[blk, fill=red!10] (xbar) at (10.4, 0.2) {Pin Crossbar\\\& FIFOs};
+
+    \draw[arr] (pc) -- (imem);
+    \draw[arr] (imem) -- node[above, font=\tiny\ttfamily] {IR[15:0]} (dec);
+    \draw[arr] (dec) -- (delay);
+    \draw[arr] (delay.west) -| node[below, pos=0.25, font=\tiny\sffamily] {Stall / Next PC} (pc.south);
+    \draw[arr] (dec) -- (exec);
+    \draw[arr] (exec) -- (xbar);
+\end{tikzpicture}%
+}
+\caption{Single-cycle instruction fetch, 5-bit hardware delay slot, and execution pipeline.}
+\label{fig:isa_datapath}
+\end{figure}
+
+\subsection{Instruction Descriptions}
+\begin{enumerate}
+    \item \textbf{\texttt{JMP} (\texttt{0b000}) -- Conditional Branch}: Evaluates condition bits $\text{Payload}[7:5]$ and branches to 5-bit target $\text{Payload}[4:0]$. Supports \texttt{ALWAYS}, \texttt{!X}, \texttt{X--} (single-instruction loop decrement), \texttt{!Y}, \texttt{Y--}, \texttt{PIN}, \texttt{!OSRE}, and \texttt{!RXF}.
+    \item \textbf{\texttt{WAIT} (\texttt{0b001}) -- Cycle-Exact Stall}: Halts PC advancement until source $\text{Payload}[6:4]$ (\texttt{PIN0..3}, \texttt{IRQ0..1}, \texttt{TXF}, \texttt{RXF}) matches polarity $\text{Payload}[7]$. Eliminates dynamic switching while waiting.
+    \item \textbf{\texttt{IN} (\texttt{0b010}) -- Deserialization}: Shifts $1 \dots 16$ bits from virtual pins or constants into ISR; triggers autopush to RX FIFO when threshold is reached.
+    \item \textbf{\texttt{OUT} (\texttt{0b011}) -- Serialization}: Shifts $1 \dots 16$ bits out of OSR to \texttt{PINS}, \texttt{X}, \texttt{Y}, \texttt{OE}, or \texttt{PC}; triggers autopull from TX FIFO when empty.
+    \item \textbf{\texttt{PUSH / PULL} (\texttt{0b100}) -- Explicit FIFO Transfer}: \texttt{PUSH} ($\text{Payload}[7]=0$) commits ISR to RX FIFO; \texttt{PULL} ($\text{Payload}[7]=1$) loads OSR from TX FIFO.
+    \item \textbf{\texttt{MOV} (\texttt{0b101}) -- Register Transfer}: Copies data between $X$, $Y$, \texttt{ISR}, \texttt{OSR}, and \texttt{PINS}, with optional bit inversion or byte swap.
+    \item \textbf{\texttt{SET} (\texttt{0b110}) -- Immediate \& Side-Set}: Writes a 5-bit immediate to registers, output pins, or dedicated side-set strobes (\texttt{SET SIDE, val}) for glitch-free clock generation.
+    \item \textbf{\texttt{ALU} (\texttt{0b111}) -- Arithmetic/Logic}: Executes the 3-bit ALU operation in $\text{Payload}[7:5]$ on $X$ and $Y$.
+\end{enumerate}
+
+\section{Tiny Tapeout 27-Pad Pinout and Open-Drain Crossbar}
+ProtoPlex-8 adheres strictly to the 27-pad Tiny Tapeout TT08 physical interface (Figure~\ref{fig:pinout_diagram} and Table~\ref{tab:pinout_reference}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/pinout_diagram.pdf}
+\caption{ProtoPlex-8 ASIC 27-pad physical pinout and functional allocation (Tiny Tapeout TT08 standard).}
+\label{fig:pinout_diagram}
+\end{figure}
+
+\begin{center}
+{\small
+\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{@{}p{2.0cm} l p{2.0cm} c p{6.2cm}@{}}
+\caption{Complete 27-Pad Physical Pinout Reference Specification}
+\label{tab:pinout_reference} \\
+\toprule
+\textbf{Pad Name} & \textbf{Dir} & \textbf{Reset} & \textbf{Domain} & \textbf{Primary Functional Description \& Multiplexing} \\
+\midrule
+\endfirsthead
+\multicolumn{5}{c}{\tablename\ \thetable\ -- \textit{Continued from previous page}} \\
+\toprule
+\textbf{Pad Name} & \textbf{Dir} & \textbf{Reset} & \textbf{Domain} & \textbf{Primary Functional Description \& Multiplexing} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{ui\_in[0]} & In & High-Z/PD & 3.3V/1.8V & Host SPI Serial Clock (\texttt{SCLK}), up to $25\text{ MHz}$ \\
+\texttt{ui\_in[1]} & In & Pullup & 3.3V/1.8V & Host SPI Chip Select (\texttt{CS\_N}), active-low \\
+\texttt{ui\_in[2]} & In & High-Z/PD & 3.3V/1.8V & Host SPI Master-Out-Slave-In (\texttt{MOSI}) \\
+\texttt{ui\_in[3]} & In & Pulldown & 3.3V/1.8V & External Hardware Trigger / Frame Sync (\texttt{EXT\_TRIG}) \\
+\texttt{ui\_in[4]} & In & Pulldown & 3.3V/1.8V & Engine 0 Auxiliary Input / Flow Control (\texttt{CTS0}) \\
+\texttt{ui\_in[5]} & In & Pulldown & 3.3V/1.8V & Engine 1 Auxiliary Input / Flow Control (\texttt{CTS1}) \\
+\texttt{ui\_in[6]} & In & Pulldown & 3.3V/1.8V & Parallel Bus Handshake Input (\texttt{TRDY\#}) \\
+\texttt{ui\_in[7]} & In & Pulldown & 3.3V/1.8V & Parallel Bus Handshake Input (\texttt{DEVSEL\#}) \\
+\midrule
+\texttt{uo\_out[0]} & Out & High-Z/Low & 3.3V/1.8V & Host SPI Master-In-Slave-Out (\texttt{MISO}) \\
+\texttt{uo\_out[1]} & Out & Low & 3.3V/1.8V & Host Active-Low Interrupt Request (\texttt{IRQ\_N}) \\
+\texttt{uo\_out[2]} & Out & High & 3.3V/1.8V & Engine 0 Serial Out: UART TX / SPI MOSI \\
+\texttt{uo\_out[3]} & Out & High & 3.3V/1.8V & Engine 0 Side-Set Strobe: SPI CS\_N / Parallel \texttt{ALE0} \\
+\texttt{uo\_out[4]} & Out & Low & 3.3V/1.8V & Engine 0 Clock Out: SPI SCLK / Parallel \texttt{ALE1} \\
+\texttt{uo\_out[5]} & Out & High & 3.3V/1.8V & Engine 1 Serial Out: SPI MISO / Parallel \texttt{ALE2} \\
+\texttt{uo\_out[6]} & Out & High & 3.3V/1.8V & Engine 1 Side-Set Strobe: SPI CS\_N / Parallel \texttt{ALE3} \\
+\texttt{uo\_out[7]} & Out & Low & 3.3V/1.8V & Engine 1 Clock Out / Engine Busy Flag \\
+\midrule
+\texttt{uio[0]} & Bidir & High-Z & 3.3V/1.8V & Engine 0 Pin 0: $\text{I}^2\text{C}$ SDA, 1-Wire DQ (Open-Drain), UART TX \\
+\texttt{uio[1]} & Bidir & High-Z & 3.3V/1.8V & Engine 0 Pin 1: $\text{I}^2\text{C}$ SCL, UART RX, Parallel D1 \\
+\texttt{uio[2]} & Bidir & High-Z & 3.3V/1.8V & Engine 0 Pin 2: SPI MOSI, Parallel Bus Bit 2 \\
+\texttt{uio[3]} & Bidir & High-Z & 3.3V/1.8V & Engine 0 Pin 3: SPI MISO, Parallel Bus Bit 3 \\
+\texttt{uio[4]} & Bidir & High-Z & 3.3V/1.8V & Engine 1 Pin 0: $\text{I}^2\text{C}$ SDA, SPI MOSI, Parallel D4 \\
+\texttt{uio[5]} & Bidir & High-Z & 3.3V/1.8V & Engine 1 Pin 1: $\text{I}^2\text{C}$ SCL, SPI SCLK, Parallel D5 \\
+\texttt{uio[6]} & Bidir & High-Z & 3.3V/1.8V & Engine 1 Pin 2: SPI CS\_N, Parallel Bus Bit 6 \\
+\texttt{uio[7]} & Bidir & High-Z & 3.3V/1.8V & Engine 1 Pin 3: UART RX, Parallel Bus Bit 7 \\
+\midrule
+\texttt{clk}    & In & Pulldown & 3.3V/1.8V & Primary Master System Clock (Nominal $50\text{ MHz}$) \\
+\texttt{rst\_n} & In & Pullup & 3.3V/1.8V & Active-Low Synchronous Master Reset \\
+\texttt{ena}    & In & Pulldown & 3.3V/1.8V & Tiny Tapeout Power Gate / Chip Enable \\
+\end{longtable}
+}
+\end{center}
+
+\subsection{Host SPI Register Map and Open-Drain Crossbar Logic}
+The host microcontroller configures both engines, programs IMEM Port B, and streams FIFO payloads via the SPI register space summarized in Table~\ref{tab:host_reg_map}.
+
+\begin{table}[htbp]
+\centering
+\caption{Host SPI Configuration and IMEM Register Map}
+\label{tab:host_reg_map}
+{\small
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\textwidth}{@{}p{2.2cm} p{3.2cm} c X@{}}
+\toprule
+\textbf{Address} & \textbf{Register Name} & \textbf{Access} & \textbf{Description} \\
+\midrule
+\texttt{0x00} & \texttt{REG\_CTRL} & R/W & Engine 0/1 enable, soft reset, and autopush/autopull flags \\
+\texttt{0x01} & \texttt{REG\_STATUS} & R & FIFO empty/full flags and engine busy status (\texttt{0xA000} ID) \\
+\texttt{0x02--0x03} & \texttt{REG\_DIV\_E0 / E1} & R/W & 16-bit integer + 8-bit fractional prescaler divisors \\
+\texttt{0x04--0x05} & \texttt{REG\_TX\_FIFO\_0/1} & W & Push 16-bit transmit word into Engine 0 / Engine 1 TX FIFO \\
+\texttt{0x06} & \texttt{REG\_RX\_FIFO\_0/1} & R & Pop 16-bit received word from Engine 0 / Engine 1 RX FIFO \\
+\texttt{0x07} & \texttt{REG\_PIN\_MODE} & R/W & Open-drain vs. push-pull mode select for \texttt{uio[7:0]} \\
+\texttt{0x10--0x2F} & \texttt{IMEM\_E0[0..31]} & R/W & Engine 0 dual-port instruction memory (32 $\times$ 16-bit) \\
+\texttt{0x30--0x4F} & \texttt{IMEM\_E1[0..31]} & R/W & Engine 1 dual-port instruction memory (32 $\times$ 16-bit) \\
+\bottomrule
+\end{tabularx}
+}
+\end{table}
+
+Controlled by \texttt{REG\_PIN\_MODE} (address \texttt{0x07}), each bidirectional pad \texttt{uio[i]} switches between push-pull and open-drain emulation:
+{\small
+\begin{verbatim}
+if (cfg_pin_mode[0]) begin
+    uio_out[0] = 1'b0;            // Output tied low
+    uio_oe[0]  = ~e0_virt_out[0]; // 0->drive low; 1->high-Z
+end else begin
+    uio_out[0] = e0_virt_out[0];  // Standard push-pull drive
+    uio_oe[0]  = e0_virt_oe[0];
+end
+\end{verbatim}
+}
