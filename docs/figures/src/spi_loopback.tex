@@ -1,5 +1,5 @@
 \documentclass{article}
-\usepackage[margin=0.2in,paperwidth=9in,paperheight=4.8in]{geometry}
+\usepackage[margin=0.1in,paperwidth=8.6in,paperheight=2.65in]{geometry}
 \pagestyle{empty}
 \usepackage{amsmath,amssymb}
 \usepackage{tikz}
@@ -75,11 +75,11 @@
 
 % Sampling Strobes on SCLK edges (Mode 0: sample on rising edge)
 \foreach \i in {0,...,7} {
-    \draw[-{Latex[length=1.5mm]}, line width=0.8pt, purple!80!black] (2.0 + \i*1.3 + 0.65, 1.0) -- (2.0 + \i*1.3 + 0.65, 1.5);
+    \draw[-{Latex[length=1.5mm]}, line width=0.8pt, purple!80!black] (2.0 + \i*1.3 + 0.65, 1.15) -- (2.0 + \i*1.3 + 0.65, 1.55);
 }
 
 % State summary
-\node[txt, font=\footnotesize\bfseries\sffamily, text=blue!80!black] at (7.5, 0.9) {Simultaneous Full-Duplex Shift: Master captures 0xC3, Slave captures 0x5A};
+\node[txt, font=\footnotesize\bfseries\sffamily, text=blue!80!black] at (7.5, 0.85) {Simultaneous Full-Duplex Shift: Master captures 0xC3, Slave captures 0x5A};
 \node[txt, font=\tiny\sffamily, text=gray!80!black] at (7.5, 0.4) {Verified 5.37M cycles in \texttt{tb\_spi\_loopback.v} at 5 MHz SCLK with 0 errors};
 
 \end{tikzpicture}

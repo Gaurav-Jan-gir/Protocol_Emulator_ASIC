@@ -8,17 +8,17 @@ ProtoPlex-8 integrates two identical, autonomous 16-bit micro-engines (\texttt{p
 \centering
 \resizebox{0.92\linewidth}{!}{%
 \begin{tikzpicture}[
-    block/.style={rectangle, draw, fill=blue!8, text width=3.2cm, text centered, minimum height=1.3cm, font=\small},
-    core/.style={rectangle, draw, fill=green!8, text width=3.6cm, text centered, minimum height=3.8cm, font=\small},
-    arrow/.style={-{Latex[scale=1.0]}, thick}
+    block/.style={rectangle, draw=black!80, thick, rounded corners=4pt, fill=blue!8, text width=3.2cm, text centered, minimum height=1.3cm, font=\small\sffamily},
+    core/.style={rectangle, draw=green!50!black, thick, rounded corners=4pt, fill=green!8, text width=3.8cm, text centered, minimum height=3.8cm, font=\small\sffamily},
+    arrow/.style={-{Latex[length=2.5mm]}, thick, black!80}
 ]
     % Host Interface
-    \node[block, fill=orange!15, text width=5.5cm] (host) at (0, 4.3) {\textbf{SPI Host Controller (\texttt{proto\_host\_interface})}\\Configuration Registers \& IMEM Flashing\\$ui\_in[2:0] \rightarrow uo\_out[1:0]$};
+    \node[block, draw=orange!80!black, fill=orange!14, text width=6.2cm] (host) at (0, 4.6) {\textbf{SPI Host Controller (\texttt{proto\_host\_interface})}\\Configuration Registers \& IMEM Flashing\\$ui\_in[2:0] \rightarrow uo\_out[1:0]$};
 
     % Engine 0 Core
     \node[core] (e0) at (-3.6, 0.5) {
-        \textbf{Micro-Engine 0}\\
-        \rule{3.1cm}{0.4pt}\\
+        \textbf{Micro-Engine 0}\\[2pt]
+        \rule{3.3cm}{0.4pt}\\[3pt]
         16-bit Micro-ALU\\
         32$\times$16 Async IMEM\\
         ISR / OSR Shifters\\
@@ -28,8 +28,8 @@ ProtoPlex-8 integrates two identical, autonomous 16-bit micro-engines (\texttt{p
 
     % Engine 1 Core
     \node[core] (e1) at (3.6, 0.5) {
-        \textbf{Micro-Engine 1}\\
-        \rule{3.1cm}{0.4pt}\\
+        \textbf{Micro-Engine 1}\\[2pt]
+        \rule{3.3cm}{0.4pt}\\[3pt]
         16-bit Micro-ALU\\
         32$\times$16 Async IMEM\\
         ISR / OSR Shifters\\
@@ -38,20 +38,20 @@ ProtoPlex-8 integrates two identical, autonomous 16-bit micro-engines (\texttt{p
     };
 
     % Crossbar
-    \node[block, fill=purple!15, text width=9.2cm] (crossbar) at (0, -3.1) {
+    \node[block, draw=purple!70!black, fill=purple!12, text width=10.6cm, minimum height=1.4cm] (crossbar) at (0, -3.0) {
         \textbf{Dynamic Pin Crossbar \& Open-Drain Matrix (\texttt{proto\_pin\_crossbar})}\\
         Multiplexes virtual engine pins to physical Tiny Tapeout pads\\
-        $uo\_out[7:0]$ (Push-Pull) $\quad|\quad uio[7:0]$ (Bidirectional / Open-Drain)
+        $uo\_out[7:2]$ (Push-Pull) $\quad|\quad uio[7:0]$ (Bidirectional / Open-Drain)
     };
 
     % Connections
-    \draw[arrow] (host.south) -| node[above, pos=0.25, font=\footnotesize] {IMEM Port B / Regs} (e0.north);
-    \draw[arrow] (host.south) -| node[above, pos=0.25, font=\footnotesize] {IMEM Port B / Regs} (e1.north);
+    \draw[arrow] (host.south) -- ++(0, -0.45) -| node[above, pos=0.25, font=\footnotesize\sffamily] {IMEM Port B / Regs} (e0.north);
+    \draw[arrow] (host.south) -- ++(0, -0.45) -| node[above, pos=0.25, font=\footnotesize\sffamily] {IMEM Port B / Regs} (e1.north);
 
-    \draw[arrow] (e0.south) |- (crossbar.west);
-    \draw[arrow] (e1.south) |- (crossbar.east);
+    \draw[arrow] (e0.south) -- node[left, font=\footnotesize\sffamily] {\texttt{virt[3:0]}} (e0.south |- crossbar.north);
+    \draw[arrow] (e1.south) -- node[right, font=\footnotesize\sffamily] {\texttt{virt[3:0]}} (e1.south |- crossbar.north);
 
-    \draw[arrow] (crossbar.south) -- ++(0, -0.6) node[below, font=\bfseries] {Physical Chip Pads ($ui\_in, uo\_out, uio$)};
+    \draw[arrow] (crossbar.south) -- ++(0, -0.65) node[below, font=\small\bfseries\sffamily] {Physical Chip Pads ($ui\_in, uo\_out, uio$)};
 \end{tikzpicture}%
 }
 \caption{System-level block diagram of the ProtoPlex-8 dual-engine ASIC architecture.}

@@ -217,54 +217,70 @@ ProtoPlex-8 integrates two identical micro-engines, an SPI host interface, dual 
 
 \begin{figure}[htbp]
 \centering
+\resizebox{0.92\linewidth}{!}{%
 \begin{tikzpicture}[
-    block/.style={rectangle, draw, fill=blue!8, text width=2.8cm, text centered, minimum height=1.4cm, font=\small},
-    core/.style={rectangle, draw, fill=green!8, text width=3.4cm, text centered, minimum height=3.8cm, font=\small},
-    arrow/.style={-{Latex[scale=1.0]}, thick}
+    block/.style={rectangle, draw=black!80, thick, rounded corners=4pt, fill=blue!8, text width=3.2cm, text centered, minimum height=1.3cm, font=\small\sffamily},
+    core/.style={rectangle, draw=green!50!black, thick, rounded corners=4pt, fill=green!8, text width=3.8cm, text centered, minimum height=3.8cm, font=\small\sffamily},
+    arrow/.style={-{Latex[length=2.5mm]}, thick, black!80}
 ]
     % Host Interface
-    \node[block, fill=orange!15] (host) at (0, 4.5) {\textbf{SPI Host Controller}\\Registers \& Streaming\\$ui\_in[2:0] \to uo_out[1:0]$};
+    \node[block, draw=orange!80!black, fill=orange!14, text width=6.2cm] (host) at (0, 4.6) {\textbf{SPI Host Controller (\texttt{proto\_host\_interface})}\\Configuration Registers \& IMEM Flashing\\$ui\_in[2:0] \rightarrow uo\_out[1:0]$};
 
     % Engine 0 Core
-    \node[core] (e0) at (-3.5, 0.5) {
-        \textbf{Engine 0 Core}\\
-        \rule{3.0cm}{0.4pt}\\
+    \node[core] (e0) at (-3.6, 0.5) {
+        \textbf{Micro-Engine 0}\\[2pt]
+        \rule{3.3cm}{0.4pt}\\[3pt]
         16-bit Micro-ALU\\
-        32x16 Asynch IMEM\\
-        ISR / OSR Shifter\\
-        16-bit Prescaler\\
-        4-word TX/RX FIFO
+        32$\times$16 Async IMEM\\
+        ISR / OSR Shifters\\
+        16+8-bit Prescaler\\
+        4$\times$16 TX/RX FIFOs
     };
 
     % Engine 1 Core
-    \node[core] (e1) at (3.5, 0.5) {
-        \textbf{Engine 1 Core}\\
-        \rule{3.0cm}{0.4pt}\\
+    \node[core] (e1) at (3.6, 0.5) {
+        \textbf{Micro-Engine 1}\\[2pt]
+        \rule{3.3cm}{0.4pt}\\[3pt]
         16-bit Micro-ALU\\
-        32x16 Asynch IMEM\\
-        ISR / OSR Shifter\\
-        16-bit Prescaler\\
-        4-word TX/RX FIFO
+        32$\times$16 Async IMEM\\
+        ISR / OSR Shifters\\
+        16+8-bit Prescaler\\
+        4$\times$16 TX/RX FIFOs
     };
 
     % Crossbar
-    \node[block, fill=purple!15, text width=8.5cm] (crossbar) at (0, -3.2) {
-        \textbf{Dynamic Pin Crossbar \& Open-Drain Tri-State Controller}\\
-        Multiplexes virtual engine pins to physical Tiny Tapeout I/O\\
-        $uo\_out[7:0]$ (Outputs) $\quad|\quad uio[7:0]$ (Bidirectional Open-Drain)
+    \node[block, draw=purple!70!black, fill=purple!12, text width=10.6cm, minimum height=1.4cm] (crossbar) at (0, -3.0) {
+        \textbf{Dynamic Pin Crossbar \& Open-Drain Matrix (\texttt{proto\_pin\_crossbar})}\\
+        Multiplexes virtual engine pins to physical Tiny Tapeout pads\\
+        $uo\_out[7:2]$ (Push-Pull) $\quad|\quad uio[7:0]$ (Bidirectional / Open-Drain)
     };
 
     % Connections
-    \draw[arrow] (host.south) -| node[above, pos=0.25, font=\footnotesize] {IMEM Port B / Regs} (e0.north);
-    \draw[arrow] (host.south) -| node[above, pos=0.25, font=\footnotesize] {IMEM Port B / Regs} (e1.north);
+    \draw[arrow] (host.south) -- ++(0, -0.45) -| node[above, pos=0.25, font=\footnotesize\sffamily] {IMEM Port B / Regs} (e0.north);
+    \draw[arrow] (host.south) -- ++(0, -0.45) -| node[above, pos=0.25, font=\footnotesize\sffamily] {IMEM Port B / Regs} (e1.north);
 
-    \draw[arrow] (e0.south) |- (crossbar.west);
-    \draw[arrow] (e1.south) |- (crossbar.east);
+    \draw[arrow] (e0.south) -- node[left, font=\footnotesize\sffamily] {\texttt{virt[3:0]}} (e0.south |- crossbar.north);
+    \draw[arrow] (e1.south) -- node[right, font=\footnotesize\sffamily] {\texttt{virt[3:0]}} (e1.south |- crossbar.north);
 
-    \draw[arrow] (crossbar.south) -- ++(0, -0.6) node[below, font=\bfseries] {Physical Chip Pins ($ui\_in, uo\_out, uio$)};
-\end{tikzpicture}
+    \draw[arrow] (crossbar.south) -- ++(0, -0.65) node[below, font=\small\bfseries\sffamily] {Physical Chip Pads ($ui\_in, uo\_out, uio$)};
+\end{tikzpicture}%
+}
 \caption{System-level block diagram of the ProtoPlex-8 dual-engine architecture.}
 \label{fig:top_architecture}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/rtl_schematic.pdf}
+\caption{Structured Graphviz (\texttt{.dot}) RTL instantiation schematic generated from the ProtoPlex-8 Verilog-2001 modules.}
+\label{fig:rtl_dot_schematic}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/yosys_rtl_top.pdf}
+\caption{Yosys-synthesized top-level RTL netlist (\texttt{proto\_emulator\_top}) generated via \texttt{yowasp-yosys show}.}
+\label{fig:yosys_rtl_top}
 \end{figure}
 
 \subsection{Instruction Memory (IMEM) Subsystem}
@@ -891,6 +907,23 @@ Figure~\ref{fig:i2c_bus_wave} highlights the open-drain physical layer modeling 
     \item \textbf{High-Z Tri-State for Slave ACK}: During the 9th clock cycle, Engine 0 deasserts $uio\_oe[0] = 0$, releasing the SDA line to float high-Z. The external slave asserts ACK by pulling SDA low. Engine 0 samples $uio\_in[0] = 0$, successfully registering slave acknowledgment.
     \item \textbf{STOP Condition}: Engine 0 transitions SDA from low to high while SCL remains high, cleanly terminating the transaction.
 \end{enumerate}
+
+\subsection{Actual VCD Traces: Micro-Engine \& Tiny Tapeout Top}
+Figures~\ref{fig:vcd_proto_engine} and~\ref{fig:vcd_tinytapeout_top} show actual Icarus Verilog Value Change Dump (VCD) waveforms extracted directly from \texttt{proto\_engine\_test.vcd} and \texttt{tinytapeout\_top.vcd}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{figures/vcd_proto_engine.pdf}
+\caption{Actual Icarus Verilog VCD trace from \texttt{proto\_engine\_test.vcd} ($0$--$800\text{ ns}$).}
+\label{fig:vcd_proto_engine}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{figures/vcd_tinytapeout_top.pdf}
+\caption{Actual Icarus Verilog VCD trace from \texttt{tinytapeout\_top.vcd} ($0$--$3500\text{ ns}$).}
+\label{fig:vcd_tinytapeout_top}
+\end{figure}
 %=============================================================================
 \section{ASIC Physical Design \& Tiny Tapeout Constraints}
 %=============================================================================
@@ -920,7 +953,14 @@ Dynamic Pin Crossbar & 1 & 450 & 2,700 & Tri-state buffer enable drivers \\
 \end{table}
 
 \subsection{Static Timing Analysis (STA) Closure}
-Operating at $f_{\text{sys}} = 50\text{ MHz}$ ($T_{\text{sys}} = 20.0\text{ ns}$) provides extensive setup timing margin on the 130nm node, where typical standard cell inverter delays are approximately $50\text{ ps}$ and standard 16-bit carry chains evaluate in under $3.2\text{ ns}$. Zero-latency combinational instruction memory lookups comfortably meet setup times ($T_{\text{setup}} < 4.5\text{ ns}$), ensuring robust, zero-hold-violation timing closure across all PVT (Process, Voltage, Temperature) corners.
+Operating at $f_{\text{sys}} = 50\text{ MHz}$ ($T_{\text{sys}} = 20.0\text{ ns}$) provides extensive setup timing margin on the 130nm node, where typical standard cell inverter delays are approximately $50\text{ ps}$ and standard 16-bit carry chains evaluate in under $3.2\text{ ns}$. Zero-latency combinational instruction memory lookups comfortably meet setup times ($T_{\text{setup}} < 4.5\text{ ns}$), ensuring robust, zero-hold-violation timing closure across all PVT (Process, Voltage, Temperature) corners (Figure~\ref{fig:sta_timing_analysis}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{figures/sta_timing_analysis.pdf}
+\caption{Static Timing Analysis (STA) critical path delay waterfall and positive setup slack at $50\text{ MHz}$.}
+\label{fig:sta_timing_analysis}
+\end{figure}
 
 %=============================================================================
 \section{Conclusion}

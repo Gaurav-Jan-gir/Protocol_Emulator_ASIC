@@ -240,6 +240,26 @@ make wave-all
 #### $\text{I}^2\text{C}$ Open-Drain Bus (`i2c_bus.vcd`):
 ![I2C Bus Waveform](docs/figures/i2c_bus.png)
 
+#### Micro-Engine Unit Test (`proto_engine_test.vcd`):
+![Proto Engine VCD](docs/figures/vcd_proto_engine.png)
+
+#### Tiny Tapeout Wrapper & Host SPI (`tinytapeout_top.vcd`):
+![Tiny Tapeout Top VCD](docs/figures/vcd_tinytapeout_top.png)
+
+### Synthesized RTL Schematics & Static Timing Analysis
+
+#### Graphviz RTL Module Hierarchy (`rtl/*.v`):
+![RTL Schematic](docs/figures/rtl_schematic.png)
+
+#### Yosys-Synthesized Top-Level Netlist (`proto_emulator_top`):
+![Yosys RTL Top](docs/figures/yosys_rtl_top.png)
+
+#### Yosys-Synthesized 16-Bit ALU (`proto_alu`):
+![Yosys RTL ALU](docs/figures/yosys_rtl_alu.png)
+
+#### Static Timing Analysis (STA) at 50 MHz:
+![STA Timing Analysis](docs/figures/sta_timing_analysis.png)
+
 ---
 
 ## 💻 Cross-Platform Simulation Guide (Windows / Linux / macOS)
@@ -565,11 +585,12 @@ Protocol_Emulator_ASIC/
 
 ---
 
-## 📖 Specification Document
+## 📖 Specification & Thesis Documents
 
-For in-depth mathematical derivations, transistor-level open-drain electrodynamics, instruction set opcode encodings, static timing analysis closure, and physical layout budgets on IHP 130nm, refer to the complete 26-page specification manual:
+For in-depth mathematical derivations, transistor-level open-drain electrodynamics, instruction set opcode encodings, static timing analysis closure, and physical layout budgets on IHP 130nm, refer to:
 
-👉 **[docs/proto_emulator_spec.pdf](docs/proto_emulator_spec.pdf)**
+* 👉 **[docs/proto_emulator_spec.pdf](docs/proto_emulator_spec.pdf)** — Engineering Specification Manual
+* 👉 **[docs/NIT_KKR_BTech_Thesis/thesis.pdf](docs/NIT_KKR_BTech_Thesis/thesis.pdf)** — Complete 63-Page B.Tech. Thesis (NIT Kurukshetra)
 
 ---
 
