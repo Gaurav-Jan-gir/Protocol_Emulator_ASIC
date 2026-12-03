@@ -596,6 +596,6 @@ For in-depth mathematical derivations, transistor-level open-drain electrodynami
 
 ## 👥 Authors & Acknowledgments
 
-* **Engineering Team**: Antigravity Open-Source Silicon Initiative
+* **Author**: **Gaurav** (B.Tech. ECE, Roll No. 123105132, NIT Kurukshetra)
 * **Target Competition**: [Jane Street Protocol Emulator ASIC Competition](https://blog.janestreet.com/protocol-emulator-asic-competition/)
 * **Foundry / Shuttle**: IHP Microelectronics (SG13G2 130nm BiCMOS) via Tiny Tapeout
